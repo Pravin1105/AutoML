@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+.env.*
+.llm_keys.json
+**/.llm_keys.json
+*.key
+*.pem
+*credentials*.json
+data/
+mlruns/
+*.db
+*.sqlite3
+.DS_Store

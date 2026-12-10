@@ -1,0 +1,111 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: automl-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-automl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-automl_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-automl}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-automl} -d ${POSTGRES_DB:-automl}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: automl-api
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-automl}:${POSTGRES_PASSWORD:-automl_dev_password}@postgres:5432/${POSTGRES_DB:-automl}
+      ARTIFACT_DIR: /app/data/artifacts
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-1024}
+      MAX_ROWS: ${MAX_ROWS:-500000}
+      MAX_COLUMNS: ${MAX_COLUMNS:-1000}
+      MAX_ONEHOT_CATEGORIES: ${MAX_ONEHOT_CATEGORIES:-50}
+      MAX_PREPROCESSED_MB: ${MAX_PREPROCESSED_MB:-256}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-3-5-sonnet-latest}
+      MAX_CANDIDATES_PER_RUN: ${MAX_CANDIDATES_PER_RUN:-20}
+      MAX_TUNING_TRIALS: ${MAX_TUNING_TRIALS:-100}
+      MAX_LLM_CALLS: ${MAX_LLM_CALLS:-50}
+      MAX_WALL_CLOCK_SECONDS: ${MAX_WALL_CLOCK_SECONDS:-3600}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend:/app
+      - automl_artifacts:/app/data/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: automl-worker
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-automl}:${POSTGRES_PASSWORD:-automl_dev_password}@postgres:5432/${POSTGRES_DB:-automl}
+      ARTIFACT_DIR: /app/data/artifacts
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MAX_ROWS: ${MAX_ROWS:-500000}
+      MAX_COLUMNS: ${MAX_COLUMNS:-1000}
+      MAX_ONEHOT_CATEGORIES: ${MAX_ONEHOT_CATEGORIES:-50}
+      MAX_PREPROCESSED_MB: ${MAX_PREPROCESSED_MB:-256}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-3-5-sonnet-latest}
+      MAX_CANDIDATES_PER_RUN: ${MAX_CANDIDATES_PER_RUN:-20}
+      MAX_TUNING_TRIALS: ${MAX_TUNING_TRIALS:-100}
+      MAX_LLM_CALLS: ${MAX_LLM_CALLS:-50}
+      MAX_WALL_CLOCK_SECONDS: ${MAX_WALL_CLOCK_SECONDS:-3600}
+      MAX_WORKER_MEMORY_MB: ${MAX_WORKER_MEMORY_MB:-2048}
+      WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:-1.0}
+    volumes:
+      - ./backend:/app
+      - automl_artifacts:/app/data/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python -m app.worker.main
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: automl-frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    depends_on:
+      - api
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  postgres_data:
+  automl_artifacts:
