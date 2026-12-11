@@ -26,8 +26,6 @@ Set `LLM_PROVIDER` and its corresponding API key in `.env`, then run:
 docker compose up --build
 ```
 
-Frontend: http://127.0.0.1:5173  
-API documentation: http://127.0.0.1:8000/docs
 
 ## Repository structure
 
@@ -40,4 +38,3 @@ API documentation: http://127.0.0.1:8000/docs
 
 This is an initial development snapshot, not a production-ready AutoML system. The presence of a module or endpoint does not establish its accuracy, reliability or completeness. Preprocessing decisions, model selection and inference behavior still require broader validation across datasets. Image classification currently uses extracted features; this is not a general deep-learning image training pipeline. Live provider behavior, end-to-end execution and benchmark results have not been independently verified for this snapshot.
 
-The application is intended for local development; do not expose it publicly without adding appropriate authentication and data protection. Keep API keys in local configuration, not in Git.
